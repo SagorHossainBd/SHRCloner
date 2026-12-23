@@ -1,5 +1,7 @@
 name: Build SHRSYSTEM Cloner
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,12 +12,19 @@ jobs:
       - name: Unzip and add logo
         run: |
           unzip -oq SHRSystemCloner-full.zip -d src
-          if [ -f logo.png ]; then
+          cp shr.jks src/
+          if [ -f logo/logo.png ]; then
             mkdir -p src/app/src/main/res/drawable-nodpi
-            cp logo.png src/app/src/main/res/drawable-nodpi/shr_logo.png
-            sed -i 's#@mipmap/ic_launcher_round#@drawable/shr_logo#; s#@mipmap/ic_launcher"#@drawable/shr_logo"#' src/app/src/main/AndroidManifest.xml
+            cp logo/logo.png src/app/src/main/res/drawable-nodpi/shr_logo.png
+            rm src/app/src/main/res/drawable/shr_logo.xml
           fi
-      - name: Build
-        run: cd src && chmod +x gradlew && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v7
-        with: { name: SHRSYSTEM-Cloner, path: src/app/build/outputs/apk/debug/*.apk }
+      - name: Build release
+        env:
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: cd src && chmod +x gradlew && ./gradlew assembleRelease
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp src/app/build/outputs/apk/release/*.apk SHRSystemCloner.apk
+          gh release create "v${{ github.run_number }}" SHRSystemCloner.apk --title "SHRSYSTEM Cloner v${{ github.run_number }}" --notes "Release build"
